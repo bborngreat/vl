@@ -2,7 +2,6 @@
   "name": "VictoryLedger — Sports Betting Campaign Tracker",
   "short_name": "VictoryLedger",
   "description": "Track your sports betting campaigns and results in GHS.",
-  "id": "/",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
