@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VictoryLedger — Sports Betting Campaign Tracker (GHS)</title>
+
+    <!-- PWA -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#080d17">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="VictoryLedger">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+    <link rel="apple-touch-icon" href="icon-192.png">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        slate: { 850: '#151e2e', 900: '#0f172a', 950: '#080d17' }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        html { color-scheme: dark; }
+        * { -webkit-tap-highlight-color: transparent; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+        .card-surface {
+            background: linear-gradient(145deg, rgba(30, 41, 59, 0.72), rgba(15, 23, 42, 0.9));
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(148, 163, 184, 0.12);
+        }
+        /* Floating translucent pill (header + FAB menu) */
+        .glass-pill {
+            background: linear-gradient(145deg, rgba(30, 41, 59, 0.78), rgba(15, 23, 42, 0.88));
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(148, 163, 184, 0.18);
+            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        }
+        .fab-item { transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1); }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen pb-28 selection:bg-emerald-500/30 selection:text-emerald-200">
+
+    <!-- Toast Notifications -->
+    <div id="toast-container" class="fixed bottom-24 inset-x-4 sm:inset-x-auto sm:right-5 z-[70] flex flex-col items-center sm:items-end gap-2 pointer-events-none"></div>
+
+    <!-- Confirmation Modal -->
+    <div id="confirm-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="card-surface rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-700/80">
+            <div class="flex items-center gap-3 mb-3">
+                <div class="w-10 h-10 rounded-xl bg-rose-500/15 text-rose-400 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <h3 id="modal-title" class="text-lg font-bold text-white">Confirm Action</h3>
+            </div>
+            <p id="modal-message" class="text-slate-300 text-sm leading-relaxed mb-6">Are you sure you want to proceed?</p>
+            <div class="flex items-center justify-end gap-3">
+                <button id="modal-cancel-btn" type="button" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium transition">Cancel</button>
+                <button id="modal-confirm-btn" type="button" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold shadow-lg shadow-rose-950/50 transition">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Translucent Pill Header -->
+    <header class="sticky top-3 z-30 flex justify-center px-4 pointer-events-none">
+        <div class="glass-pill pointer-events-auto inline-flex items-center gap-3 pl-3 pr-5 py-2 rounded-full max-w-full">
+            <div class="w-9 h-9 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-950/60 shrink-0">
+                <i class="fa-solid fa-chart-line text-slate-950 text-sm"></i>
+            </div>
+            <div class="min-w-0">
+                <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white leading-none truncate">VictoryLedger</h1>
+                <p class="text-[11px] sm:text-xs text-slate-400 mt-1 truncate">Daily Sports Betting Campaign &amp; ROI Tracker</p>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6 sm:space-y-8">
+
+        <!-- Timeline Filter -->
+        <section class="card-surface rounded-2xl p-3 sm:p-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="grid grid-cols-4 sm:inline-flex p-1 rounded-xl bg-slate-900 border border-slate-800 gap-1">
+                    <button type="button" data-timeframe="all" class="tf-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-emerald-600 text-white shadow">All Time</button>
+                    <button type="button" data-timeframe="weekly" class="tf-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">Weekly</button>
+                    <button type="button" data-timeframe="monthly" class="tf-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">Monthly</button>
+                    <button type="button" data-timeframe="custom" class="tf-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">Custom</button>
+                </div>
+
+                <div class="flex items-center justify-between sm:justify-end gap-2">
+                    <button id="prevPeriodBtn" type="button" class="hidden w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700/70 text-slate-300 transition" title="Previous Period"><i class="fa-solid fa-chevron-left text-xs"></i></button>
+                    <span id="activeRangeBadge" class="text-xs font-mono font-medium text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 px-3 py-1.5 rounded-lg">Showing Entire Campaign</span>
+                    <button id="nextPeriodBtn" type="button" class="hidden w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700/70 text-slate-300 transition" title="Next Period"><i class="fa-solid fa-chevron-right text-xs"></i></button>
+                </div>
+            </div>
+
+            <div id="customRangeControls" class="hidden mt-3 pt-3 border-t border-slate-800 grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
+                <div>
+                    <label for="customStartDate" class="block text-[11px] font-medium text-slate-400 mb-1">Start Date</label>
+                    <input type="date" id="customStartDate" class="w-full rounded-xl bg-slate-900/90 border border-slate-700/80 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition">
+                </div>
+                <div>
+                    <label for="customEndDate" class="block text-[11px] font-medium text-slate-400 mb-1">End Date</label>
+                    <input type="date" id="customEndDate" class="w-full rounded-xl bg-slate-900/90 border border-slate-700/80 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition">
+                </div>
+                <button type="button" id="applyCustomBtn" class="py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-xs shadow-lg shadow-emerald-950/50 transition">Apply Timeline</button>
+            </div>
+        </section>
+
+        <!-- Summary Cards -->
+        <section aria-label="Campaign Totals">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="card-surface rounded-2xl p-5 relative overflow-hidden">
+                    <div class="flex items-center justify-between mb-3">
+                        <span id="lbl-principal" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Lifetime Principal</span>
+                        <div class="w-8 h-8 rounded-lg bg-sky-500/15 text-sky-400 flex items-center justify-center"><i class="fa-solid fa-coins text-sm"></i></div>
+                    </div>
+                    <div id="stat-principal" class="text-2xl sm:text-3xl font-extrabold font-mono text-white tracking-tight truncate">GH₵ 0.00</div>
+                    <p id="sub-principal" class="text-xs text-slate-400 mt-2"><span id="stat-days-count" class="text-slate-200 font-semibold">0 days</span> logged in campaign</p>
+                </div>
+
+                <div class="card-surface rounded-2xl p-5 relative overflow-hidden">
+                    <div class="flex items-center justify-between mb-3">
+                        <span id="lbl-winnings" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Lifetime Winnings</span>
+                        <div class="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center"><i class="fa-solid fa-trophy text-sm"></i></div>
+                    </div>
+                    <div id="stat-winnings" class="text-2xl sm:text-3xl font-extrabold font-mono text-emerald-400 tracking-tight truncate">GH₵ 0.00</div>
+                    <p id="sub-winnings" class="text-xs text-slate-400 mt-2">Total payouts returned from slips</p>
+                </div>
+
+                <div class="card-surface rounded-2xl p-5 relative overflow-hidden">
+                    <div class="flex items-center justify-between mb-3">
+                        <span id="lbl-net" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Net Profit / Loss</span>
+                        <div id="net-icon-box" class="w-8 h-8 rounded-lg bg-slate-700/40 text-slate-300 flex items-center justify-center"><i class="fa-solid fa-scale-balanced text-sm"></i></div>
+                    </div>
+                    <div id="stat-net-pl" class="text-2xl sm:text-3xl font-extrabold font-mono text-white tracking-tight truncate">GH₵ 0.00</div>
+                    <p id="stat-win-days" class="text-xs text-slate-400 mt-2">0 profitable · 0 loss days</p>
+                </div>
+
+                <div class="card-surface rounded-2xl p-5 relative overflow-hidden">
+                    <div class="flex items-center justify-between mb-3">
+                        <span id="lbl-roi" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Lifetime ROI %</span>
+                        <div class="w-8 h-8 rounded-lg bg-indigo-500/15 text-indigo-400 flex items-center justify-center"><i class="fa-solid fa-percent text-sm"></i></div>
+                    </div>
+                    <div id="stat-roi" class="text-2xl sm:text-3xl font-extrabold font-mono text-white tracking-tight truncate">0.00%</div>
+                    <p class="text-xs text-slate-400 mt-2">Return on total principal staked</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Chart -->
+        <section class="card-surface rounded-2xl p-5 sm:p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-chart-area text-emerald-400"></i>
+                        Daily Spend vs. Daily Returns
+                    </h2>
+                    <p class="text-xs text-slate-400 mt-0.5">Comparing daily stake outlay against payouts returned (Amount in GH₵ on Y-axis, Days on X-axis)</p>
+                </div>
+                <div class="inline-flex rounded-xl bg-slate-900/90 p-1 border border-slate-800 self-start sm:self-auto">
+                    <button id="btn-chart-line" onclick="setChartType('line')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-700 text-white shadow transition">Line Plot</button>
+                    <button id="btn-chart-bar" onclick="setChartType('bar')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">Bar Comparison</button>
+                </div>
+            </div>
+            <div class="relative w-full h-72 sm:h-80"><canvas id="campaignChart"></canvas></div>
+        </section>
+
+        <!-- Form + Ledger -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
+
+            <section class="lg:col-span-5 card-surface rounded-2xl p-5 sm:p-6">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-plus-circle text-emerald-400"></i>
+                            Log Daily Results
+                        </h2>
+                        <p class="text-xs text-slate-400 mt-0.5">Enter your daily bet amount and payout/result</p>
+                    </div>
+                    <span id="editing-badge" class="hidden px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 text-xs font-semibold">Editing Entry</span>
+                </div>
+
+                <div class="mb-5">
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">How would you like to enter your result?</label>
+                    <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-900 border border-slate-800">
+                        <button type="button" id="mode-return-btn" onclick="setInputMode('return')" class="py-2 px-2.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white shadow transition text-center">Total Payout Returned</button>
+                        <button type="button" id="mode-net-btn" onclick="setInputMode('net')" class="py-2 px-2.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition text-center">Net Won / Lost (+/-)</button>
+                    </div>
+                </div>
+
+                <form id="ledger-form" class="space-y-4">
+                    <input type="hidden" id="entry-id" value="">
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                            <label for="entry-date" class="block text-xs font-semibold text-slate-300 mb-1.5">Date</label>
+                            <input type="date" id="entry-date" required class="w-full rounded-xl bg-slate-900/90 border border-slate-700/80 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition">
+                        </div>
+                        <div>
+                            <label for="entry-note" class="block text-xs font-semibold text-slate-300 mb-1.5">Slip / League Note</label>
+                            <input type="text" id="entry-note" placeholder="e.g., UCL Acca, EPL..." class="w-full rounded-xl bg-slate-900/90 border border-slate-700/80 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="entry-spend" class="block text-xs font-semibold text-slate-300 mb-1.5">How much did you bet? (Daily Spend)</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 font-mono text-sm font-bold">GH₵</span>
+                            <input type="number" id="entry-spend" step="0.01" min="0.01" required placeholder="0.00" class="w-full rounded-xl bg-slate-900/90 border border-slate-700/80 pl-12 pr-4 py-2.5 text-base font-mono font-semibold text-white placeholder-slate-600 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition">
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label id="result-input-label" for="entry-result" class="block text-xs font-semibold text-slate-300">Total Payout Returned (GH₵)</label>
+                            <button type="button" onclick="setZeroReturn()" class="text-[11px] font-semibold text-rose-400 hover:text-rose-300 transition">Lost All (GH₵ 0)</button>
+                        </div>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 font-mono text-sm font-bold">GH₵</span>
+                            <input type="number" id="entry-result" step="0.01" min="0" required placeholder="0.00" class="w-full rounded-xl bg-slate-900/90 border border-slate-700/80 pl-12 pr-4 py-2.5 text-base font-mono font-semibold text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition">
+                        </div>
+                        <p id="result-helper-text" class="text-[11px] text-slate-400 mt-1.5">Enter total payout received back (including your stake). Enter <span class="text-slate-200 font-mono">0</span> if your bets lost.</p>
+                    </div>
+
+                    <div class="rounded-xl bg-slate-900/95 border border-slate-800 p-4 space-y-2.5">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="text-slate-400 font-medium">Calculated Daily Profit / Loss:</span>
+                            <span id="preview-pl" class="font-mono font-bold text-sm text-slate-400">GH₵ 0.00</span>
+                        </div>
+                        <div class="flex items-center justify-between text-xs border-t border-slate-800/80 pt-2.5">
+                            <span class="text-slate-400 font-medium">Calculated Percentage Profit / Loss:</span>
+                            <span id="preview-pct" class="font-mono font-bold text-sm px-2 py-0.5 rounded-md bg-slate-800 text-slate-400">0.00%</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2.5 pt-1">
+                        <button type="submit" id="submit-btn" class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-sm shadow-lg shadow-emerald-950/50 transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-check"></i>
+                            <span id="submit-btn-text">Save Daily Entry</span>
+                        </button>
+                        <button type="button" id="cancel-edit-btn" onclick="resetForm()" class="hidden py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm transition">Cancel</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="lg:col-span-7 card-surface rounded-2xl p-5 sm:p-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-list-check text-sky-400"></i>
+                            Daily Campaign Ledger
+                        </h2>
+                        <p class="text-xs text-slate-400 mt-0.5">Complete chronological log of your daily stakes, returns &amp; ROI</p>
+                    </div>
+                    <span id="ledgerCountLabel" class="self-start sm:self-auto px-2.5 py-1 rounded-lg bg-slate-800/80 border border-slate-700/70 text-xs font-mono text-slate-300">0 recorded days</span>
+                </div>
+
+                <div class="overflow-x-auto rounded-xl border border-slate-800/90">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-900/95 border-b border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                                <th class="py-3.5 px-3.5">Day / Date</th>
+                                <th class="py-3.5 px-3.5 text-right">Bet (Spend)</th>
+                                <th class="py-3.5 px-3.5 text-right">Return</th>
+                                <th class="py-3.5 px-3.5 text-right">Profit / Loss</th>
+                                <th class="py-3.5 px-3.5 text-right">% P/L</th>
+                                <th class="py-3.5 px-3 text-center">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ledger-tbody" class="divide-y divide-slate-800/70 text-sm"></tbody>
+                    </table>
+                </div>
+
+                <div id="empty-state" class="hidden py-12 text-center">
+                    <div class="w-12 h-12 rounded-2xl bg-slate-800/80 text-slate-400 flex items-center justify-center mx-auto mb-3 text-xl"><i class="fa-solid fa-receipt"></i></div>
+                    <h3 id="empty-title" class="text-sm font-bold text-slate-200">No betting days logged yet</h3>
+                    <p id="empty-text" class="text-xs text-slate-400 max-w-xs mx-auto mt-1">Use the form on the left to record your first day's spend and payout in GH₵.</p>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center text-xs text-slate-500 border-t border-slate-900 mt-8">
+        All entries are saved automatically in your browser's local storage. Remember to bet responsibly.
+    </footer>
+
+    <input type="file" id="import-file" accept=".json" class="hidden">
+
+    <!-- Export Speed-Dial FAB -->
+    <div id="fabBackdrop" class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-40 hidden"></div>
+    <div class="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-2.5">
+        <div id="fabMenu" class="hidden flex-col items-end gap-2.5 mb-1">
+            <button type="button" onclick="exportCSV()" title="Download CSV Spreadsheet" class="fab-item glass-pill px-3.5 py-2 rounded-full flex items-center gap-2.5 text-xs font-semibold text-slate-200 hover:border-emerald-500/50">
+                <span>Export CSV</span>
+                <span class="w-7 h-7 rounded-full bg-emerald-500/15 text-emerald-400 flex items-center justify-center"><i class="fa-solid fa-file-csv"></i></span>
+            </button>
+            <button type="button" onclick="exportJSON()" title="Backup Data as JSON" class="fab-item glass-pill px-3.5 py-2 rounded-full flex items-center gap-2.5 text-xs font-semibold text-slate-200 hover:border-sky-500/50">
+                <span>Backup</span>
+                <span class="w-7 h-7 rounded-full bg-sky-500/15 text-sky-400 flex items-center justify-center"><i class="fa-solid fa-download"></i></span>
+            </button>
+            <button type="button" onclick="triggerRestore()" title="Restore JSON Backup" class="fab-item glass-pill px-3.5 py-2 rounded-full flex items-center gap-2.5 text-xs font-semibold text-slate-200 hover:border-amber-500/50">
+                <span>Restore</span>
+                <span class="w-7 h-7 rounded-full bg-amber-500/15 text-amber-400 flex items-center justify-center"><i class="fa-solid fa-upload"></i></span>
+            </button>
+            <button type="button" onclick="promptClearData()" title="Clear all entries" class="fab-item glass-pill px-3.5 py-2 rounded-full flex items-center gap-2.5 text-xs font-semibold text-rose-300 hover:border-rose-500/50">
+                <span>Reset</span>
+                <span class="w-7 h-7 rounded-full bg-rose-500/15 text-rose-400 flex items-center justify-center"><i class="fa-solid fa-trash-can"></i></span>
+            </button>
+        </div>
+        <button type="button" id="fabTrigger" aria-label="Export and Ledger Options" aria-expanded="false" class="w-14 h-14 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-slate-950 shadow-xl shadow-black/50 flex items-center justify-center text-lg hover:scale-105 active:scale-95 transition-transform">
+            <i id="fabIconOpen" class="fa-solid fa-plus"></i>
+            <i id="fabIconClose" class="fa-solid fa-xmark hidden"></i>
+        </button>
+    </div>
+
+    <script>
+        // =====================================================================
+        // STATE
+        // =====================================================================
+        const STORAGE_KEY = 'victoryledger_ghs_campaign_v1';
+        let entries = [];
+        let inputMode = 'return';   // 'return' | 'net'
+        let chartType = 'line';     // 'line' | 'bar'
+        let campaignChart = null;
+        let timeframe = 'all';      // 'all' | 'weekly' | 'monthly' | 'custom'
+        let periodOffset = 0;
+        let customStart = '', customEnd = '';
+        const $ = id => document.getElementById(id);
+
+        // =====================================================================
+        // FORMATTERS & HELPERS
+        // =====================================================================
+        function toLocalISO(d) {
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+        function getToday() { return toLocalISO(new Date()); }
+
+        function formatGHS(amount, showPlusSign = false) {
+            const absVal = Math.abs(amount).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            if (amount < -0.004) return `-GH₵ ${absVal}`;
+            if (showPlusSign && amount > 0.004) return `+GH₵ ${absVal}`;
+            return `GH₵ ${absVal}`;
+        }
+        function formatPct(pct) { return `${pct > 0.004 ? '+' : ''}${pct.toFixed(2)}%`; }
+        function formatDateShort(iso) {
+            const [y, m, d] = iso.split('-').map(Number);
+            return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+        }
+        function escapeHTML(str) {
+            return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+
+        // =====================================================================
+        // STORAGE (accepts both v1 {spend, returns} and v2 {stake, returned})
+        // =====================================================================
+        function normalize(it) {
+            if (!it || typeof it.date !== 'string') return null;
+            const stake = Number(it.stake ?? it.spend);
+            const returned = Number(it.returned ?? it.returns);
+            if (!isFinite(stake) || !isFinite(returned)) return null;
+            const profit = returned - stake;
+            return {
+                id: String(it.id || ('vl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6))),
+                date: it.date, note: it.note || '', stake, returned, profit,
+                pct: stake > 0 ? (profit / stake) * 100 : 0
+            };
+        }
+        function sortEntries() { entries.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id)); }
+        function loadEntries() {
+            try {
+                const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+                entries = Array.isArray(parsed) ? parsed.map(normalize).filter(Boolean) : [];
+            } catch (e) { entries = []; }
+            sortEntries();
+        }
+        function saveEntries() {
+            sortEntries();
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(entries)); } catch (e) {}
+        }
+
+        // =====================================================================
+        // TIMELINE
+        // =====================================================================
+        function getTimelineBounds() {
+            const today = new Date(); today.setHours(0, 0, 0, 0);
+            if (timeframe === 'weekly') {
+                const dow = today.getDay();
+                const start = new Date(today);
+                start.setDate(today.getDate() + (dow === 0 ? -6 : 1 - dow) + periodOffset * 7);
+                const end = new Date(start); end.setDate(start.getDate() + 6);
+                const s = toLocalISO(start), e = toLocalISO(end);
+                return { start: s, end: e, label: `${formatDateShort(s)} – ${formatDateShort(e)}` };
+            }
+            if (timeframe === 'monthly') {
+                const start = new Date(today.getFullYear(), today.getMonth() + periodOffset, 1);
+                const end = new Date(start.getFullYear(), start.getMonth() + 1, 0);
+                return { start: toLocalISO(start), end: toLocalISO(end), label: start.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) };
+            }
+            if (timeframe === 'custom') {
+                return {
+                    start: customStart || '1970-01-01', end: customEnd || '2099-12-31',
+                    label: (customStart && customEnd) ? `${formatDateShort(customStart)} – ${formatDateShort(customEnd)}` : 'Select Custom Range'
+                };
+            }
+            return { start: null, end: null, label: 'Showing Entire Campaign' };
+        }
+        function getFilteredEntries() {
+            const { start, end } = getTimelineBounds();
+            if (!start && !end) return [...entries];
+            return entries.filter(e => e.date >= start && e.date <= end);
+        }
+
+        const TF_ON = 'tf-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-emerald-600 text-white shadow';
+        const TF_OFF = 'tf-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition';
+
+        document.querySelectorAll('.tf-btn').forEach(btn => btn.addEventListener('click', () => {
+            timeframe = btn.dataset.timeframe; periodOffset = 0;
+            document.querySelectorAll('.tf-btn').forEach(b => b.className = TF_OFF);
+            btn.className = TF_ON;
+            const cc = $('customRangeControls');
+            if (timeframe === 'custom') {
+                cc.classList.remove('hidden'); cc.classList.add('grid');
+                if (!$('customStartDate').value) {
+                    $('customStartDate').value = $('customEndDate').value = customStart = customEnd = getToday();
+                }
+            } else { cc.classList.add('hidden'); cc.classList.remove('grid'); }
+            renderAll();
+        }));
+        $('prevPeriodBtn').addEventListener('click', () => { periodOffset--; renderAll(); });
+        $('nextPeriodBtn').addEventListener('click', () => { periodOffset++; renderAll(); });
+        $('applyCustomBtn').addEventListener('click', () => {
+            const s = $('customStartDate').value, e = $('customEndDate').value;
+            if (!s || !e) return showToast('Select both start and end dates.', 'error');
+            if (s > e) return showToast('Start date cannot be after end date.', 'error');
+            customStart = s; customEnd = e;
+            renderAll();
+            showToast('Custom timeline applied.', 'success');
+        });
+
+        // =====================================================================
+        // INPUT MODE & LIVE PREVIEW
+        // =====================================================================
+        function setInputMode(mode) {
+            inputMode = mode;
+            const on = 'py-2 px-2.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white shadow transition text-center';
+            const off = 'py-2 px-2.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition text-center';
+            const input = $('entry-result');
+            if (mode === 'return') {
+                $('mode-return-btn').className = on; $('mode-net-btn').className = off;
+                $('result-input-label').textContent = 'Total Payout Returned (GH₵)';
+                input.setAttribute('min', '0');
+                $('result-helper-text').innerHTML = 'Enter total payout received back (including your stake). Enter <span class="text-slate-200 font-mono">0</span> if your bets lost.';
+            } else {
+                $('mode-net-btn').className = on; $('mode-return-btn').className = off;
+                $('result-input-label').textContent = 'Net Profit or Loss for the Day (GH₵)';
+                input.removeAttribute('min');
+                $('result-helper-text').innerHTML = 'Enter net gain (e.g. <span class="text-emerald-400 font-mono">85</span>) or net loss with minus sign (e.g. <span class="text-rose-400 font-mono">-100</span>).';
+            }
+            updateLivePreview();
+        }
+        function setZeroReturn() {
+            const spend = parseFloat($('entry-spend').value) || 0;
+            $('entry-result').value = inputMode === 'return' ? '0' : (spend > 0 ? (-spend).toFixed(2) : '0');
+            updateLivePreview();
+        }
+        function calculateFromInputs() {
+            const stake = parseFloat($('entry-spend').value), raw = parseFloat($('entry-result').value);
+            if (isNaN(stake) || stake <= 0 || isNaN(raw)) return null;
+            const returned = Math.max(0, inputMode === 'return' ? raw : stake + raw);
+            const profit = returned - stake;
+            return { stake, returned, profit, pct: (profit / stake) * 100 };
+        }
+        function updateLivePreview() {
+            const c = calculateFromInputs(), plEl = $('preview-pl'), pctEl = $('preview-pct');
+            if (!c) {
+                plEl.textContent = 'GH₵ 0.00'; plEl.className = 'font-mono font-bold text-sm text-slate-400';
+                pctEl.textContent = '0.00%'; pctEl.className = 'font-mono font-bold text-sm px-2 py-0.5 rounded-md bg-slate-800 text-slate-400';
+                return;
+            }
+            plEl.textContent = formatGHS(c.profit, true); pctEl.textContent = formatPct(c.pct);
+            const [t, b] = c.profit > 0.004 ? ['text-emerald-400', 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30']
+                : c.profit < -0.004 ? ['text-rose-400', 'bg-rose-500/15 text-rose-400 border border-rose-500/30']
+                : ['text-slate-200', 'bg-slate-800 text-slate-200'];
+            plEl.className = `font-mono font-bold text-sm ${t}`;
+            pctEl.className = `font-mono font-bold text-sm px-2 py-0.5 rounded-md ${b}`;
+        }
+
+        // =====================================================================
+        // FORM CRUD
+        // =====================================================================
+        function handleFormSubmit(e) {
+            e.preventDefault();
+            const c = calculateFromInputs(), date = $('entry-date').value, note = $('entry-note').value.trim();
+            if (!c) return showToast('Please enter valid amounts for your bet and result.', 'error');
+            if (!date) return showToast('Please select a date.', 'error');
+            const item = { date, note, stake: c.stake, returned: c.returned, profit: c.profit, pct: c.pct };
+            const editId = $('entry-id').value;
+            if (editId) {
+                const i = entries.findIndex(x => x.id === editId);
+                if (i !== -1) entries[i] = { ...entries[i], ...item };
+                showToast('Daily entry updated successfully.', 'success');
+            } else {
+                entries.push({ id: 'vl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), ...item });
+                showToast('New betting day added to ledger.', 'success');
+            }
+            saveEntries(); resetForm(); renderAll();
+        }
+        function resetForm() {
+            $('entry-id').value = ''; $('entry-date').value = getToday();
+            $('entry-spend').value = ''; $('entry-result').value = ''; $('entry-note').value = '';
+            $('submit-btn-text').textContent = 'Save Daily Entry';
+            $('editing-badge').classList.add('hidden'); $('cancel-edit-btn').classList.add('hidden');
+            updateLivePreview();
+        }
+        function editEntry(id) {
+            const it = entries.find(x => x.id === id); if (!it) return;
+            $('entry-id').value = it.id; $('entry-date').value = it.date; $('entry-note').value = it.note || '';
+            $('entry-spend').value = it.stake;
+            $('entry-result').value = inputMode === 'return' ? it.returned : it.profit.toFixed(2);
+            $('submit-btn-text').textContent = 'Update Entry';
+            $('editing-badge').classList.remove('hidden'); $('cancel-edit-btn').classList.remove('hidden');
+            updateLivePreview();
+            $('ledger-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        function deleteEntry(id) {
+            openConfirmModal('Delete Ledger Entry', 'Are you sure you want to remove this day from your campaign ledger? This will recalculate your lifetime totals.', () => {
+                entries = entries.filter(x => x.id !== id);
+                if ($('entry-id').value === id) resetForm();
+                saveEntries(); renderAll();
+                showToast('Entry removed from ledger.', 'info');
+            });
+        }
+        function promptClearData() {
+            toggleFab(false);
+            openConfirmModal('Reset Entire Ledger', 'This will permanently delete all logged betting days so you can start a fresh campaign from GH₵ 0.00.', () => {
+                entries = []; saveEntries(); resetForm(); renderAll();
+                showToast('Ledger cleared. Ready for your new campaign!', 'info');
+            });
+        }
+
+        // =====================================================================
+        // RENDERING
+        // =====================================================================
+        function renderAll() {
+            const bounds = getTimelineBounds(), list = getFilteredEntries();
+            $('activeRangeBadge').textContent = bounds.label;
+            const nav = (timeframe === 'weekly' || timeframe === 'monthly');
+            $('prevPeriodBtn').classList.toggle('hidden', !nav);
+            $('nextPeriodBtn').classList.toggle('hidden', !nav);
+            renderStats(list); renderTable(list); renderChart(list);
+        }
+
+        function renderStats(list) {
+            const sum = (arr, k) => arr.reduce((s, e) => s + e[k], 0);
+            const principal = sum(list, 'stake'), winnings = sum(list, 'returned');
+            const netPL = winnings - principal, roi = principal > 0 ? (netPL / principal) * 100 : 0;
+            const winDays = list.filter(e => e.profit > 0.004).length, lossDays = list.filter(e => e.profit < -0.004).length;
+            const allP = sum(entries, 'stake'), allW = sum(entries, 'returned');
+
+            const all = timeframe === 'all';
+            const pre = { all: 'Lifetime', weekly: 'Weekly', monthly: 'Monthly', custom: 'Period' }[timeframe];
+            $('lbl-principal').textContent = `${pre} Principal`;
+            $('lbl-winnings').textContent = `${pre} Winnings`;
+            $('lbl-net').textContent = all ? 'Net Profit / Loss' : `${pre} Net P/L`;
+            $('lbl-roi').textContent = all ? 'Lifetime ROI %' : `${pre} ROI`;
+
+            $('stat-principal').textContent = formatGHS(principal);
+            $('stat-winnings').textContent = formatGHS(winnings);
+            $('stat-net-pl').textContent = formatGHS(netPL, true);
+            $('stat-roi').textContent = formatPct(roi);
+            $('stat-win-days').textContent = `${winDays} profitable · ${lossDays} loss days`;
+
+            $('sub-principal').innerHTML = all
+                ? `<span id="stat-days-count" class="text-slate-200 font-semibold">${list.length} ${list.length === 1 ? 'day' : 'days'}</span> logged in campaign`
+                : `All-Time: <span class="text-slate-200 font-mono">${formatGHS(allP)}</span>`;
+            $('sub-winnings').innerHTML = all
+                ? 'Total payouts returned from slips'
+                : `All-Time: <span class="text-slate-200 font-mono">${formatGHS(allW)}</span>`;
+
+            const base = 'text-2xl sm:text-3xl font-extrabold font-mono tracking-tight truncate';
+            const [txt, box] = netPL > 0.004 ? ['text-emerald-400', 'bg-emerald-500/15 text-emerald-400']
+                : netPL < -0.004 ? ['text-rose-400', 'bg-rose-500/15 text-rose-400']
+                : ['text-white', 'bg-slate-700/40 text-slate-300'];
+            $('stat-net-pl').className = `${base} ${txt}`;
+            $('stat-roi').className = `${base} ${txt}`;
+            $('net-icon-box').className = `w-8 h-8 rounded-lg flex items-center justify-center ${box}`;
+        }
+
+        function renderTable(list) {
+            const tbody = $('ledger-tbody'), empty = $('empty-state');
+            $('ledgerCountLabel').textContent = `${list.length} recorded day${list.length === 1 ? '' : 's'}`;
+            if (list.length === 0) {
+                tbody.innerHTML = '';
+                const none = entries.length === 0;
+                $('empty-title').textContent = none ? 'No betting days logged yet' : 'No entries in this timeline yet';
+                $('empty-text').textContent = none ? "Use the form on the left to record your first day's spend and payout in GH₵." : 'Log your bet & returns to start tracking your campaign.';
+                empty.classList.remove('hidden');
+                return;
+            }
+            empty.classList.add('hidden');
+            tbody.innerHTML = [...list].reverse().map((item, idx) => {
+                const dayNum = list.length - idx, pl = item.profit;
+                let plColor = 'text-slate-300', badge = 'bg-slate-800 text-slate-300';
+                if (pl > 0.004) { plColor = 'text-emerald-400'; badge = 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25'; }
+                else if (pl < -0.004) { plColor = 'text-rose-400'; badge = 'bg-rose-500/15 text-rose-400 border border-rose-500/25'; }
+                return `
+                    <tr class="hover:bg-slate-800/40 transition">
+                        <td class="py-3.5 px-3.5 whitespace-nowrap">
+                            <div class="font-semibold text-slate-200 text-xs sm:text-sm">Day ${dayNum} <span class="text-slate-400 font-normal text-xs">• ${formatDateShort(item.date)}</span></div>
+                            ${item.note ? `<div class="text-[11px] text-slate-400 truncate max-w-[140px]">${escapeHTML(item.note)}</div>` : ''}
+                        </td>
+                        <td class="py-3.5 px-3.5 text-right font-mono text-xs sm:text-sm text-sky-300 whitespace-nowrap">${formatGHS(item.stake)}</td>
+                        <td class="py-3.5 px-3.5 text-right font-mono text-xs sm:text-sm text-slate-200 whitespace-nowrap">${formatGHS(item.returned)}</td>
+                        <td class="py-3.5 px-3.5 text-right font-mono font-bold text-xs sm:text-sm ${plColor} whitespace-nowrap">${formatGHS(pl, true)}</td>
+                        <td class="py-3.5 px-3.5 text-right whitespace-nowrap"><span class="inline-block font-mono font-bold text-xs px-2 py-0.5 rounded-md ${badge}">${formatPct(item.pct)}</span></td>
+                        <td class="py-3.5 px-3 text-center whitespace-nowrap">
+                            <div class="inline-flex items-center gap-1">
+                                <button onclick="editEntry('${item.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-amber-300 hover:bg-slate-800 transition" title="Edit Entry"><i class="fa-solid fa-pen-to-square text-xs"></i></button>
+                                <button onclick="deleteEntry('${item.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition" title="Delete Entry"><i class="fa-solid fa-trash text-xs"></i></button>
+                            </div>
+                        </td>
+                    </tr>`;
+            }).join('');
+        }
+
+        function setChartType(type) {
+            chartType = type;
+            const on = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-700 text-white shadow transition';
+            const off = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition';
+            $('btn-chart-line').className = type === 'line' ? on : off;
+            $('btn-chart-bar').className = type === 'bar' ? on : off;
+            renderAll();
+        }
+
+        function renderChart(list) {
+            const ctx = $('campaignChart').getContext('2d');
+            const labels = list.map(i => { const [y, m, d] = i.date.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }); });
+            if (campaignChart) campaignChart.destroy();
+            const line = chartType === 'line';
+            const ds = (label, data, rgb, hex) => ({
+                label, data, borderColor: hex,
+                backgroundColor: `rgba(${rgb}, ${line ? 0.13 : 0.8})`,
+                borderWidth: 2.5, tension: 0.32, fill: line,
+                pointBackgroundColor: hex, pointRadius: 4, pointHoverRadius: 6, borderRadius: line ? 0 : 6
+            });
+            campaignChart = new Chart(ctx, {
+                type: chartType,
+                data: { labels, datasets: [
+                    ds('Daily Spend (Bet)', list.map(i => i.stake), '56, 189, 248', '#38bdf8'),
+                    ds('Daily Returns (Payout)', list.map(i => i.returned), '16, 185, 129', '#10b981')
+                ] },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { position: 'top', align: 'end', labels: { color: '#cbd5e1', usePointStyle: true, boxWidth: 8, font: { family: 'Inter', size: 12, weight: '600' } } },
+                        tooltip: {
+                            backgroundColor: 'rgba(15, 23, 42, 0.96)', titleColor: '#f8fafc', bodyColor: '#e2e8f0',
+                            borderColor: 'rgba(148, 163, 184, 0.25)', borderWidth: 1, padding: 12, cornerRadius: 10,
+                            titleFont: { family: 'Inter', size: 13, weight: '700' }, bodyFont: { family: 'JetBrains Mono', size: 12 },
+                            callbacks: {
+                                label: c => ` ${c.dataset.label}: ${formatGHS(c.parsed.y)}`,
+                                afterBody: items => {
+                                    const it = list[items[0].dataIndex]; if (!it) return '';
+                                    return `\n Net P/L: ${formatGHS(it.profit, true)} (${formatPct(it.pct)})${it.note ? `\n Note: ${it.note}` : ''}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { title: { display: true, text: 'Campaign Days', color: '#64748b', font: { family: 'Inter', size: 11, weight: '600' } },
+                             grid: { color: 'rgba(148, 163, 184, 0.07)' }, ticks: { color: '#94a3b8', font: { family: 'Inter', size: 11 } } },
+                        y: { beginAtZero: true, title: { display: true, text: 'Amount (GH₵)', color: '#64748b', font: { family: 'Inter', size: 11, weight: '600' } },
+                             grid: { color: 'rgba(148, 163, 184, 0.08)' }, ticks: { color: '#94a3b8', font: { family: 'JetBrains Mono', size: 11 }, callback: v => 'GH₵ ' + v } }
+                    }
+                }
+            });
+        }
+
+        // =====================================================================
+        // EXPORT FAB, EXPORT & IMPORT
+        // =====================================================================
+        let fabOpen = false;
+        function toggleFab(force) {
+            fabOpen = typeof force === 'boolean' ? force : !fabOpen;
+            $('fabMenu').classList.toggle('hidden', !fabOpen);
+            $('fabMenu').classList.toggle('flex', fabOpen);
+            $('fabBackdrop').classList.toggle('hidden', !fabOpen);
+            $('fabIconOpen').classList.toggle('hidden', fabOpen);
+            $('fabIconClose').classList.toggle('hidden', !fabOpen);
+            $('fabTrigger').setAttribute('aria-expanded', fabOpen);
+        }
+        $('fabTrigger').addEventListener('click', () => toggleFab());
+        $('fabBackdrop').addEventListener('click', () => toggleFab(false));
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') toggleFab(false); });
+
+        function exportCSV() {
+            toggleFab(false);
+            const list = getFilteredEntries();
+            if (entries.length === 0) return showToast('No entries to export.', 'error');
+            if (list.length === 0) return showToast('No entries to export in this timeline.', 'error');
+            const headers = ['Date', 'Note', 'Daily Spend (GHS)', 'Daily Return (GHS)', 'Daily Profit/Loss (GHS)', 'Percentage Profit/Loss (%)'];
+            const rows = list.map(e => [e.date, `"${(e.note || '').replace(/"/g, '""')}"`, e.stake.toFixed(2), e.returned.toFixed(2), e.profit.toFixed(2), e.pct.toFixed(2) + '%'].join(','));
+            triggerDownload([headers.join(','), ...rows].join('\n'), timeframe === 'all' ? 'victoryledger_export.csv' : `victoryledger_${timeframe}_export.csv`, 'text/csv;charset=utf-8;');
+            showToast('VictoryLedger CSV exported!', 'success');
+        }
+        function exportJSON() {
+            toggleFab(false);
+            triggerDownload(JSON.stringify({ app: 'VictoryLedger', exportedAt: new Date().toISOString(), entries }, null, 2), `betting-ledger-backup-${getToday()}.json`, 'application/json');
+            showToast('JSON backup downloaded!', 'success');
+        }
+        function triggerRestore() { toggleFab(false); $('import-file').click(); }
+        $('import-file').addEventListener('change', event => {
+            const file = event.target.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    const list = Array.isArray(parsed) ? parsed : parsed.entries;
+                    if (!Array.isArray(list)) throw new Error('Invalid format');
+                    entries = list.map(normalize).filter(Boolean);
+                    saveEntries(); renderAll();
+                    showToast(`Restored ${entries.length} ledger entries.`, 'success');
+                } catch (err) { showToast('Invalid JSON backup file.', 'error'); }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        });
+        function triggerDownload(content, filename, mimeType) {
+            const url = URL.createObjectURL(new Blob([content], { type: mimeType }));
+            const a = document.createElement('a');
+            a.href = url; a.download = filename;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // =====================================================================
+        // MODAL & TOAST
+        // =====================================================================
+        function openConfirmModal(title, message, onConfirm) {
+            const modal = $('confirm-modal'), ok = $('modal-confirm-btn'), no = $('modal-cancel-btn');
+            $('modal-title').textContent = title; $('modal-message').textContent = message;
+            modal.classList.remove('hidden'); modal.classList.add('flex');
+            const close = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); ok.onclick = no.onclick = null; };
+            no.onclick = close;
+            ok.onclick = () => { close(); onConfirm(); };
+        }
+        function showToast(message, type = 'success') {
+            const colors = {
+                success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200',
+                error: 'bg-rose-950/95 border-rose-500/40 text-rose-200',
+                info: 'bg-slate-900/95 border-slate-600/50 text-slate-200'
+            };
+            const icons = { success: 'fa-circle-check text-emerald-400', error: 'fa-circle-exclamation text-rose-400', info: 'fa-circle-info text-sky-400' };
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-xl text-xs font-semibold backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span>${escapeHTML(message)}</span>`;
+            $('toast-container').appendChild(toast);
+            setTimeout(() => { toast.style.opacity = '0'; toast.style.transform = 'translateY(8px)'; setTimeout(() => toast.remove(), 300); }, 3000);
+        }
+
+        // =====================================================================
+        // BOOT
+        // =====================================================================
+        document.addEventListener('DOMContentLoaded', () => {
+            $('entry-date').value = getToday();
+            loadEntries();
+            $('entry-spend').addEventListener('input', updateLivePreview);
+            $('entry-result').addEventListener('input', updateLivePreview);
+            $('ledger-form').addEventListener('submit', handleFormSubmit);
+            renderAll();
+        });
+    </script>
+
+    <script>
+        // Register service worker (requires HTTPS or localhost)
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW registration failed:', err));
+            });
+        }
+    </script>
+</body>
+</html>
