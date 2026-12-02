@@ -246,7 +246,7 @@
                         <div class="w-8 h-8 rounded-lg bg-indigo-500/15 text-indigo-400 flex items-center justify-center"><i class="fa-solid fa-percent text-sm"></i></div>
                     </div>
                     <div id="stat-roi" class="text-2xl sm:text-3xl font-extrabold font-mono text-white tracking-tight truncate">0.00%</div>
-                    <p class="text-xs text-slate-400 mt-2">Return on total principal staked</p>
+                    <p id="sub-roi" class="text-xs text-slate-400 mt-2">You profit ₵0.00 for every ₵1 staked</p>
                 </div>
             </div>
         </section>
@@ -603,6 +603,8 @@
             $('stat-winnings').textContent = formatGHS(winnings);
             $('stat-net-pl').textContent = formatGHS(netPL, true);
             $('stat-roi').textContent = formatPct(roi);
+            const perCedi = (Math.abs(roi) / 100).toFixed(2);
+            $('sub-roi').textContent = roi < -0.004 ? `You lose ₵${perCedi} for every ₵1 staked` : `You profit ₵${perCedi} for every ₵1 staked`;
             $('stat-win-days').textContent = `${winDays} profitable · ${lossDays} loss days`;
 
             $('sub-principal').innerHTML = all
