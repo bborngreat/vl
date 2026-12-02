@@ -1,4 +1,4 @@
-const CACHE = 'victoryledger-v1.1';
+const CACHE = 'victoryledger-v2';
 
 const CORE = [
   './',
